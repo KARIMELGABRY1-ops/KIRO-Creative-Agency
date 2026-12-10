@@ -164,7 +164,21 @@
   .kc-how { margin-top: 14px; font-size: 13px; color: var(--ink-2); }
   .kc-how summary { cursor: pointer; font-weight: 600; color: var(--ink); }
   .kc-how code { font-family: var(--mono); font-size: 12px; }
-  @media (max-width: 820px) { .kc-form { grid-template-columns: 1fr; } }
+  .kc-kind { display: flex; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; }
+  .kc-kind label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); background: var(--paper); border: 1px solid var(--hair); border-radius: 999px; padding: 7px 14px; cursor: pointer; }
+  .kc-kind input { accent-color: var(--gold); margin: 0; }
+  .kc-kind label:has(input:checked) { color: var(--ink); border-color: var(--gold); background: var(--gold-soft); }
+  .kc-page-fields { display: grid; gap: 12px; margin-top: 14px; }
+  .kc-page-fields[hidden] { display: none; }
+  .kc-page-fields > label { display: grid; gap: 6px; font-size: 12px; letter-spacing: .06em; color: var(--ink-2); font-weight: 600; }
+  .kc-page-fields input { font: inherit; font-size: 14px; width: 100%; min-width: 0; min-height: 44px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); }
+  .kc-page-fields input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+  .kc-links-head { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+  .kc-links { display: grid; gap: 8px; }
+  .kc-linkrow { display: grid; grid-template-columns: 160px minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+  .kc-linkrow select { font: inherit; font-size: 13px; min-height: 44px; padding: 0 8px; border: 1px solid var(--hair); border-radius: 10px; background: #fff; }
+  .kc-linkrow button { padding: 9px 12px; font-size: 12.5px; }
+  @media (max-width: 820px) { .kc-form { grid-template-columns: 1fr; } .kc-linkrow { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -186,15 +200,18 @@
       <span class="kc-badge" id="kc-badge">مش منشور بعد</span>
     </div>
     <p class="kc-hint">
-      لكل عميل رابط ثابت باسم KIRO Creative Agency شكله كده
-      <code dir="ltr">/KIRO-Creative-Agency/c/?k=xxxxx</code>.
-      الـQR بيتطبع مرة واحدة بس: لو غيّرت لينك العميل بعدين، نفس الكود المطبوع يودّي على اللينك الجديد من غير إعادة طباعة.
+      اختار نوع الرابط: <b>لينك واحد</b> يودّي على صفحة العميل، أو <b>صفحة روابط</b> زي لينك تري فيها يوتيوب وتيك توك وتليجرام وواتساب واتصال.
+      الاتنين تحت اسم KIRO <code dir="ltr">/KIRO-Creative-Agency/…</code>، والـQR بيتطبع مرة واحدة: لو غيّرت المحتوى بعدين، نفس الكود المطبوع يودّي على الجديد من غير إعادة طباعة.
     </p>
+    <div class="kc-kind" role="radiogroup" aria-label="نوع الرابط">
+      <label><input type="radio" name="kc-kind" value="link" checked><span>لينك واحد</span></label>
+      <label><input type="radio" name="kc-kind" value="page"><span>صفحة روابط (لينك تري)</span></label>
+    </div>
     <div class="kc-form">
       <label for="kc-name">اسم العميل
         <input id="kc-name" type="text" placeholder="مثال: مستر أحمد" autocomplete="off">
       </label>
-      <label for="kc-dest">لينك العميل (الوجهة)
+      <label for="kc-dest" id="kc-dest-label">لينك العميل (الوجهة)
         <input id="kc-dest" type="url" dir="ltr" placeholder="https://example.com" autocomplete="off" spellcheck="false">
       </label>
       <label for="kc-slug">كود الرابط
@@ -205,10 +222,18 @@
         <button id="kc-new" class="kiro-ghost" type="button">عميل جديد</button>
       </div>
     </div>
+    <div class="kc-page-fields" id="kc-page-fields" hidden>
+      <label for="kc-tagline">سطر تعريفي تحت الاسم (اختياري)
+        <input id="kc-tagline" type="text" placeholder="مثال: مدرس رياضيات - ثانوية عامة" autocomplete="off">
+      </label>
+      <div class="kc-links-head">لينكات الصفحة</div>
+      <div class="kc-links" id="kc-links"></div>
+      <button id="kc-add-link" class="kiro-ghost" type="button">أضف رابط</button>
+    </div>
     <div class="kiro-error" id="kc-error" role="status"></div>
     <div class="kc-tablewrap">
       <table class="kc-table" id="kc-table" hidden>
-        <thead><tr><th>العميل</th><th>الرابط المطبوع</th><th>الوجهة</th><th></th></tr></thead>
+        <thead><tr><th>العميل</th><th>الرابط المطبوع</th><th>المحتوى</th><th></th></tr></thead>
         <tbody id="kc-tbody"></tbody>
       </table>
       <p class="kc-empty" id="kc-empty">مفيش عملاء لسه. أول عميل هيتضاف هنا.</p>
@@ -220,9 +245,9 @@
     <details class="kc-how">
       <summary>إزاي الروابط دي بتشتغل؟</summary>
       <p>
-        الأكواد بتقرأ من ملف <code>clients.json</code> المنشور على نفس الموقع. لما تضيف عميل أو تغيّر وجهة حد،
-        نزّل الملف وارفعه على المستودع (أو ابعت لـ Instinct يرفعه). بعد الرفع كل الأكواد المطبوعة القديمة تفضل شغالة
-        وبتودّي على الوجهة الجديدة. متغيّرش كود الرابط بعد الطباعة، عشان الكود القديم يفضل شغال.
+        الأكواد بتقرأ من ملف <code>clients.json</code> المنشور على نفس الموقع. لما تضيف عميل أو تغيّر وجهة حد أو تعدّل لينكات صفحته،
+        نزّل الملف وارفعه على المستودع (أو ابعت لـ Instinct يرفعه). بعد الرفع كل الأكواد المطبوعة القديمة تفضل شغالة.
+        متغيّرش كود الرابط بعد الطباعة.
       </p>
     </details>
   </section>
@@ -245,11 +270,6 @@
         <label for="kiro-shape">شكل وحدات الـQR
           <select id="kiro-shape"><option value="square">مربّع</option><option value="rounded">حواف مدوّرة</option><option value="dots">نقط</option><option value="diamond">معيّن</option><option value="bars">خطوط رأسية</option></select>
         </label>
-        <label for="kiro-logo">لوجو تاني بدل لوجو KIRO (اختياري، PNG / JPG / WebP)
-          <input id="kiro-logo" type="file" accept="image/png,image/jpeg,image/webp">
-        </label>
-        <button class="kiro-ghost" id="kiro-remove-logo" type="button" hidden>شيل اللوجو</button>
-        <button class="kiro-ghost" id="kiro-restore-logo" type="button" hidden>رجّع لوجو KIRO</button>
       </div>
       <div class="kiro-error" id="kiro-logo-error" role="status"></div>
       <div class="kiro-stage"><img id="kiro-qr-image" alt="كود QR"></div>
@@ -898,9 +918,7 @@ const qrError = document.getElementById('kiro-qr-error');
 const bcError = document.getElementById('kiro-bc-error');
 const state = { qr: null, bc: null, text: '', logo: KIRO_LOGO };
 const shape = document.getElementById('kiro-shape');
-const logoInput = document.getElementById('kiro-logo');
 const logoError = document.getElementById('kiro-logo-error');
-const removeLogo = document.getElementById('kiro-remove-logo');
 
 function pngFromSvg(svg, pixelWidth) {
     return new Promise((resolve, reject) => {
@@ -1045,67 +1063,38 @@ document.getElementById('kiro-copy').addEventListener('click', async (event) => 
 render();
 
 shape.addEventListener('change', render);
-let logoRequest = 0;
-const restoreLogo = document.getElementById('kiro-restore-logo');
-removeLogo.addEventListener('click', () => {
-    logoRequest++;
-    state.logo = null;
-    logoInput.value = '';
-    logoError.textContent = '';
-    removeLogo.hidden = true;
-    restoreLogo.hidden = false;
-    render();
-});
-restoreLogo.addEventListener('click', () => {
-    logoRequest++;
-    state.logo = KIRO_LOGO;
-    logoInput.value = '';
-    logoError.textContent = '';
-    removeLogo.hidden = false;
-    restoreLogo.hidden = true;
-    render();
-});
-logoInput.addEventListener('change', async () => {
-    const file = logoInput.files[0];
-    if (!file) return;
-    const request = ++logoRequest;
-    try {
-        if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 8 * 1024 * 1024) throw new Error();
-        const image = await createImageBitmap(file);
-        if (request !== logoRequest) { image.close(); return; }
-        const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 256 / Math.max(image.width, image.height));
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-        image.close();
-        state.logo = canvas.toDataURL('image/png');
-        removeLogo.hidden = false;
-        restoreLogo.hidden = false;
-        render();
-    } catch {
-        if (request !== logoRequest) return;
-        state.logo = null;
-        logoInput.value = '';
-        removeLogo.hidden = true;
-        render();
-        logoError.textContent = 'اختار صورة PNG أو JPG أو WebP سليمة، حجمها أقل من ٨ ميجا.';
-    }
-});
-
-// ---- KIRO client links: one stable KIRO-branded link per client, destination editable later ----
+// ---- KIRO client links: one stable KIRO-branded link per client ----
+// Two kinds: "link" (redirect to the client's destination) and "page" (a Linktree-style
+// landing page collecting the client's channels). The printed code never changes when
+// the content behind it changes.
 const CLIENT_BASE = 'https://karimelgabry1-ops.github.io/KIRO-Creative-Agency/c/';
+const PROFILE_BASE = 'https://karimelgabry1-ops.github.io/KIRO-Creative-Agency/p/';
 const KC_KEY = 'kiro-clients-v1';
 const kc = { clients: [], published: null, editing: null };
 const kcName = document.getElementById('kc-name');
 const kcDest = document.getElementById('kc-dest');
+const kcDestLabel = document.getElementById('kc-dest-label');
 const kcSlug = document.getElementById('kc-slug');
+const kcTagline = document.getElementById('kc-tagline');
 const kcError = document.getElementById('kc-error');
 const kcTbody = document.getElementById('kc-tbody');
 const kcTable = document.getElementById('kc-table');
 const kcEmpty = document.getElementById('kc-empty');
 const kcBadge = document.getElementById('kc-badge');
 const kcSaveBtn = document.getElementById('kc-save');
+const kcPageFields = document.getElementById('kc-page-fields');
+const kcLinks = document.getElementById('kc-links');
+
+const KC_TYPES = [
+    ['youtube', 'يوتيوب'], ['tiktok', 'تيك توك'], ['telegram', 'تليجرام'], ['whatsapp', 'واتساب'],
+    ['call', 'اتصال (تليفون)'], ['instagram', 'إنستجرام'], ['facebook', 'فيسبوك'],
+    ['website', 'موقع / لينك'], ['email', 'إيميل']
+];
+
+function kcKind() {
+    const picked = document.querySelector('input[name="kc-kind"]:checked');
+    return picked ? picked.value : 'link';
+}
 
 function kcRandSlug() {
     const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -1114,7 +1103,7 @@ function kcRandSlug() {
     return out;
 }
 
-function kcLink(slug) { return CLIENT_BASE + '?k=' + slug; }
+function kcLink(slug, kind) { return (kind === 'page' ? PROFILE_BASE : CLIENT_BASE) + '?k=' + slug; }
 
 function kcCleanSlug(value) {
     return String(value || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 12);
@@ -1131,19 +1120,139 @@ function kcDestValue(value) {
     return u.href;
 }
 
+function kcDigits(value) { return String(value || '').replace(/[^\d]/g, ''); }
+
+// Turns what Karim types (a handle, a number, a full link) into a safe link.
+function kcChannelUrl(type, value) {
+    let v = String(value || '').trim();
+    if (!v) return null;
+    const hasScheme = /^(https?:\/\/|tel:|mailto:)/i.test(v);
+    if (type === 'call') {
+        if (/^tel:/i.test(v)) return v;
+        const d = kcDigits(v);
+        if (d.length < 5) throw new Error('رقم التليفون مش صح.');
+        return 'tel:' + (v.startsWith('+') ? '+' + d : d);
+    }
+    if (type === 'email') {
+        if (/^mailto:/i.test(v)) return v;
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) throw new Error('الإيميل مش صح.');
+        return 'mailto:' + v;
+    }
+    if (type === 'whatsapp') {
+        if (hasScheme) return v;
+        const d = kcDigits(v);
+        if (d.length < 8) throw new Error('رقم الواتساب مش صح.');
+        if (d.startsWith('0')) throw new Error('اكتب رقم الواتساب بالكود الدولي من غير 0 في الأول، مثال: 201055663606');
+        return 'https://wa.me/' + d;
+    }
+    if (type === 'telegram') {
+        if (hasScheme) return v;
+        const handle = v.replace(/^@/, '');
+        if (/^\d+$/.test(handle)) return 'https://t.me/+' + handle;
+        if (!/^[A-Za-z0-9_]{4,}$/.test(handle)) throw new Error('يوزر التليجرام مش صح. اكتبه زي @username');
+        return 'https://t.me/' + handle;
+    }
+    if (type === 'youtube') {
+        if (hasScheme) return v;
+        const handle = v.replace(/^@/, '');
+        if (handle.indexOf('.') > -1) return 'https://' + handle;
+        return 'https://www.youtube.com/@' + handle;
+    }
+    if (type === 'tiktok') {
+        if (hasScheme) return v;
+        const handle = v.replace(/^@/, '');
+        if (handle.indexOf('.') > -1) return 'https://' + handle;
+        return 'https://www.tiktok.com/@' + handle;
+    }
+    if (type === 'instagram' || type === 'facebook') {
+        if (hasScheme) return v;
+        const handle = v.replace(/^@/, '');
+        if (handle.indexOf('.') > -1) return 'https://' + handle;
+        return 'https://www.' + type + '.com/' + handle;
+    }
+    if (hasScheme) return v;
+    if (!/^[^\s]+\.[^\s]+/.test(v)) throw new Error('اللينك مش صح. اكتبه زي https://example.com');
+    return 'https://' + v;
+}
+
+function kcAddRow(type, value) {
+    const row = document.createElement('div');
+    row.className = 'kc-linkrow';
+    const select = document.createElement('select');
+    select.setAttribute('data-role', 'type');
+    KC_TYPES.forEach((pair) => {
+        const option = document.createElement('option');
+        option.value = pair[0];
+        option.textContent = pair[1];
+        select.appendChild(option);
+    });
+    select.value = type || 'youtube';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.dir = 'ltr';
+    input.setAttribute('data-role', 'value');
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.placeholder = 'https://… أو @اسم أو رقم';
+    if (value) input.value = value;
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'kiro-ghost';
+    del.setAttribute('data-role', 'del');
+    del.textContent = 'حذف';
+    del.addEventListener('click', () => { row.remove(); });
+    row.appendChild(select);
+    row.appendChild(input);
+    row.appendChild(del);
+    kcLinks.appendChild(row);
+    return row;
+}
+
+function kcRows() { return [...kcLinks.querySelectorAll('.kc-linkrow')]; }
+
+function kcCollectLinks() {
+    const out = [];
+    kcRows().forEach((row) => {
+        const type = row.querySelector('[data-role="type"]').value;
+        const raw = row.querySelector('[data-role="value"]').value;
+        const url = kcChannelUrl(type, raw);
+        if (url) out.push({ t: type, u: url });
+    });
+    return out;
+}
+
+function kcToggleKind() {
+    const kind = kcKind();
+    kcDestLabel.hidden = kind === 'page';
+    kcPageFields.hidden = kind !== 'page';
+    if (kind === 'page' && !kcRows().length) kcAddRow('youtube', '');
+}
+
 function kcSaveLocal() {
     try { localStorage.setItem(KC_KEY, JSON.stringify(kc.clients)); } catch (error) {}
 }
 
-function kcPayload() {
-    return { version: 1, updated: new Date().toISOString().slice(0, 10), clients: kc.clients.map((c) => ({ k: c.k, name: c.name, dest: c.dest })) };
+function kcJson(pretty) {
+    const data = { version: 1, updated: new Date().toISOString().slice(0, 10), clients: kc.clients };
+    return JSON.stringify(data, null, pretty ? 2 : 0);
 }
 
-function kcJson(pretty) { return JSON.stringify(kcPayload(), null, pretty ? 2 : 0); }
+function kcSummary(client) {
+    if (client.type === 'page') {
+        const count = (client.links || []).length;
+        return 'صفحة روابط · ' + count + ' لينك' + (client.tagline ? ' · ' + client.tagline : '');
+    }
+    return client.dest || '';
+}
 
 function kcUpdateBadge() {
-    const local = JSON.stringify(kc.clients.map((c) => ({ k: c.k, name: c.name, dest: c.dest })));
-    const published = kc.published ? JSON.stringify((kc.published.clients || []).map((c) => ({ k: String(c.k || '').toLowerCase(), name: c.name || '', dest: c.dest || '' }))) : null;
+    const local = JSON.stringify(kc.clients);
+    const published = kc.published ? JSON.stringify((kc.published.clients || []).map((c) => {
+        const copy = Object.assign({}, c);
+        copy.k = String(copy.k || '').toLowerCase();
+        if (!copy.type) copy.type = (copy.links && copy.links.length) ? 'page' : 'link';
+        return copy;
+    })) : null;
     if (published === null) { kcBadge.textContent = 'مش منشور بعد'; kcBadge.classList.remove('ok'); }
     else if (published === local) { kcBadge.textContent = 'منشور على الموقع ✓'; kcBadge.classList.add('ok'); }
     else { kcBadge.textContent = 'فيه تغييرات لسه مش منشورة'; kcBadge.classList.remove('ok'); }
@@ -1154,24 +1263,25 @@ function kcRenderTable() {
     kcTable.hidden = kc.clients.length === 0;
     kcEmpty.hidden = kc.clients.length > 0;
     kc.clients.forEach((client) => {
+        const kind = client.type === 'page' ? 'page' : 'link';
         const tr = document.createElement('tr');
         const tdName = document.createElement('td');
         tdName.textContent = client.name || client.k;
         const tdLink = document.createElement('td');
         const linkEl = document.createElement('div');
         linkEl.className = 'kc-link';
-        linkEl.textContent = kcLink(client.k);
+        linkEl.textContent = kcLink(client.k, kind);
         tdLink.appendChild(linkEl);
         const tdDest = document.createElement('td');
         const destEl = document.createElement('div');
         destEl.className = 'kc-dest';
-        destEl.textContent = client.dest;
+        destEl.textContent = kcSummary(client);
         tdDest.appendChild(destEl);
         const tdAct = document.createElement('td');
         const wrap = document.createElement('div');
         wrap.className = 'kc-actions';
         wrap.innerHTML = '<button type="button" class="kiro-ghost" data-act="qr" data-k="' + client.k + '">اعمل QR</button>' +
-            '<button type="button" class="kiro-ghost" data-act="edit" data-k="' + client.k + '">تعديل الوجهة</button>' +
+            '<button type="button" class="kiro-ghost" data-act="edit" data-k="' + client.k + '">تعديل</button>' +
             '<button type="button" class="kiro-ghost" data-act="del" data-k="' + client.k + '">حذف</button>';
         tdAct.appendChild(wrap);
         tr.append(tdName, tdLink, tdDest, tdAct);
@@ -1183,20 +1293,51 @@ function kcResetForm() {
     kc.editing = null;
     kcName.value = '';
     kcDest.value = '';
+    kcTagline.value = '';
+    kcLinks.innerHTML = '';
     kcSlug.value = kcRandSlug();
     kcSlug.disabled = false;
     kcSaveBtn.textContent = 'اعمل الرابط والـQR';
     kcError.textContent = '';
+    kcToggleKind();
+}
+
+function kcFillForm(client) {
+    kc.editing = client.k;
+    kcName.value = client.name || '';
+    kcSlug.value = client.k;
+    kcSlug.disabled = true;
+    kcError.textContent = '';
+    const kind = client.type === 'page' ? 'page' : 'link';
+    document.querySelectorAll('input[name="kc-kind"]').forEach((input) => { input.checked = input.value === kind; });
+    kcDest.value = kind === 'link' ? (client.dest || '') : '';
+    kcTagline.value = client.tagline || '';
+    kcLinks.innerHTML = '';
+    (client.links || []).forEach((item) => kcAddRow(item.t, item.u));
+    kcToggleKind();
+    kcSaveBtn.textContent = 'احفظ التعديل';
 }
 
 kcSaveBtn.addEventListener('click', () => {
     kcError.textContent = '';
-    let dest;
-    try { dest = kcDestValue(kcDest.value); } catch (error) { kcError.textContent = error.message; return; }
+    const kind = kcKind();
     const name = kcName.value.trim() || 'عميل';
+    let record;
+    try {
+        if (kind === 'page') {
+            const links = kcCollectLinks();
+            if (!links.length) throw new Error('ضيف لينك واحد على الأقل للصفحة.');
+            record = { name: name, type: 'page', tagline: kcTagline.value.trim(), links: links };
+        } else {
+            record = { name: name, type: 'link', dest: kcDestValue(kcDest.value) };
+        }
+    } catch (error) {
+        kcError.textContent = error.message;
+        return;
+    }
     if (kc.editing) {
-        const current = kc.clients.find((c) => c.k === kc.editing);
-        if (current) { current.name = name; current.dest = dest; }
+        const index = kc.clients.findIndex((c) => c.k === kc.editing);
+        if (index > -1) kc.clients[index] = Object.assign({ k: kc.clients[index].k }, record);
         kcResetForm();
         kcSaveLocal();
         kcRenderTable();
@@ -1205,17 +1346,19 @@ kcSaveBtn.addEventListener('click', () => {
     }
     let slug = kcCleanSlug(kcSlug.value) || kcRandSlug();
     while (kc.clients.some((c) => c.k === slug)) slug = kcRandSlug();
-    kc.clients.push({ k: slug, name: name, dest: dest });
+    kc.clients.push(Object.assign({ k: slug }, record));
     kcSaveLocal();
     kcRenderTable();
     kcUpdateBadge();
     kcResetForm();
-    input.value = kcLink(slug);
+    input.value = kcLink(slug, kind);
     render();
     document.getElementById('kiro-qr-image').scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 
 document.getElementById('kc-new').addEventListener('click', kcResetForm);
+document.getElementById('kc-add-link').addEventListener('click', () => kcAddRow('youtube', ''));
+document.querySelectorAll('input[name="kc-kind"]').forEach((input) => input.addEventListener('change', kcToggleKind));
 
 kcTbody.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-act]');
@@ -1225,19 +1368,14 @@ kcTbody.addEventListener('click', (event) => {
     if (!client) return;
     const act = btn.getAttribute('data-act');
     if (act === 'qr') {
-        input.value = kcLink(client.k);
+        input.value = kcLink(client.k, client.type === 'page' ? 'page' : 'link');
         render();
         document.getElementById('kiro-qr-image').scrollIntoView({ behavior: 'smooth', block: 'center' });
         return;
     }
     if (act === 'edit') {
-        kc.editing = client.k;
-        kcName.value = client.name || '';
-        kcDest.value = client.dest;
-        kcSlug.value = client.k;
-        kcSlug.disabled = true;
-        kcSaveBtn.textContent = 'احفظ التعديل';
-        kcDest.focus();
+        kcFillForm(client);
+        kcName.focus();
         return;
     }
     if (act === 'del') {
@@ -1269,9 +1407,16 @@ try {
     if (raw) kc.clients = JSON.parse(raw) || [];
 } catch (error) { kc.clients = []; }
 if (!Array.isArray(kc.clients)) kc.clients = [];
+kc.clients = kc.clients.map((c) => {
+    const copy = Object.assign({}, c);
+    copy.k = String(copy.k || '').toLowerCase();
+    if (!copy.type) copy.type = (copy.links && copy.links.length) ? 'page' : 'link';
+    return copy;
+});
 kcSlug.value = kcRandSlug();
 kcRenderTable();
 kcUpdateBadge();
+kcToggleKind();
 
 fetch('clients.json?v=' + Date.now(), { cache: 'no-store' })
     .then((response) => (response.ok ? response.json() : null))
@@ -1279,13 +1424,19 @@ fetch('clients.json?v=' + Date.now(), { cache: 'no-store' })
         if (!data || !Array.isArray(data.clients)) { kcUpdateBadge(); return; }
         kc.published = data;
         if (!kc.clients.length) {
-            kc.clients = data.clients.filter((c) => c && c.k).map((c) => ({ k: String(c.k).toLowerCase(), name: c.name || '', dest: c.dest || '' }));
+            kc.clients = data.clients.filter((c) => c && c.k).map((c) => {
+                const copy = Object.assign({}, c);
+                copy.k = String(copy.k).toLowerCase();
+                if (!copy.type) copy.type = (copy.links && copy.links.length) ? 'page' : 'link';
+                return copy;
+            });
             kcSaveLocal();
             kcRenderTable();
         }
         kcUpdateBadge();
     })
     .catch(() => kcUpdateBadge());
+
 
 </script>
 </body>

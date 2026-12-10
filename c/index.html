@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>KIRO Creative Agency</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23101112'/%3E%3Ctext x='16' y='22' font-family='Helvetica,Arial' font-size='16' font-weight='bold' fill='%23C79A3D' text-anchor='middle'%3EK%3C/text%3E%3C/svg%3E">
+<style>
+  :root { --ink:#101112; --ink-2:#55524d; --paper:#faf8f5; --card:#fff; --hair:#e6e2db; --gold:#b4893a; --gold-soft:#f3ead9; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; padding:0; }
+  body {
+    min-height:100vh; display:flex; align-items:center; justify-content:center;
+    background:var(--paper); color:var(--ink); padding:24px 18px;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Helvetica Neue",Tahoma,"Noto Sans Arabic",Arial,sans-serif;
+    line-height:1.6; -webkit-font-smoothing:antialiased;
+  }
+  .wrap { width:100%; max-width:420px; }
+  .brand { display:flex; align-items:baseline; gap:10px; justify-content:center; margin-bottom:18px; }
+  .brand strong { font-size:22px; letter-spacing:.22em; text-transform:uppercase; }
+  .brand span { font-size:10.5px; letter-spacing:.28em; text-transform:uppercase; color:var(--ink-2); }
+  .card { background:var(--card); border:1px solid var(--hair); border-radius:18px; padding:28px 24px; text-align:center; box-shadow:0 1px 2px rgba(16,17,18,.04); }
+  h1 { font-size:19px; margin:0 0 8px; font-weight:700; }
+  .msg { margin:0; color:var(--ink-2); font-size:14px; overflow-wrap:anywhere; }
+  .msg.mono { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; direction:ltr; text-align:center; font-size:12.5px; }
+  .spinner { width:34px; height:34px; margin:0 auto 18px; border:3px solid var(--gold-soft); border-top-color:var(--gold); border-radius:50%; animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  .go { display:none; margin-top:18px; }
+  .go a, .retry {
+    display:inline-block; padding:11px 18px; border-radius:10px; border:1px solid var(--ink);
+    background:var(--ink); color:#fff; text-decoration:none; font-weight:600; font-size:14px;
+  }
+  .go a { background:var(--ink); }
+  .retry { background:transparent; color:var(--ink); border-color:var(--hair); margin-top:16px; font-weight:600; font-size:13px; cursor:pointer; }
+  .home { display:block; margin-top:20px; font-size:12.5px; color:var(--ink-2); text-decoration:none; letter-spacing:.04em; }
+  .home:hover { color:var(--gold); }
+  .err h1 { color:#a51c1c; }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand" dir="ltr"><strong>KIRO</strong><span>Creative Agency</span></div>
+  <div class="card" id="card">
+    <div class="spinner" id="spin"></div>
+    <h1 id="title">بنفتح صفحة العميل…</h1>
+    <p class="msg" id="msg">ثانية واحدة.</p>
+    <div class="go" id="go"><a id="golink" href="#" rel="noopener">افتح الصفحة</a></div>
+    <button class="retry" id="retry" type="button" hidden>جرّب تاني</button>
+  </div>
+  <a class="home" href="../" id="home">KIRO Creative Agency</a>
+</main>
+<script>
+(function () {
+  var CLIENT_JSON = '../clients.json';
+  var key = '';
+  try { key = (new URLSearchParams(location.search).get('k') || '').trim().toLowerCase(); } catch (e) { key = ''; }
+  var spin = document.getElementById('spin');
+  var title = document.getElementById('title');
+  var msg = document.getElementById('msg');
+  var go = document.getElementById('go');
+  var golink = document.getElementById('golink');
+  var retry = document.getElementById('retry');
+  var card = document.getElementById('card');
+  var done = false;
+
+  function fail(text) {
+    if (done) return;
+    done = true;
+    card.classList.add('err');
+    spin.hidden = true;
+    title.textContent = 'الرابط ده مش مفعّل';
+    msg.textContent = text;
+    msg.classList.remove('mono');
+    retry.hidden = false;
+  }
+
+  function safeDest(raw) {
+    if (typeof raw !== 'string') return null;
+    var v = raw.trim();
+    if (!v) return null;
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    try {
+      var u = new URL(v);
+      if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+      return u.href;
+    } catch (e) { return null; }
+  }
+
+  retry.addEventListener('click', function () { location.reload(); });
+
+  if (!/^[a-z0-9][a-z0-9-]{0,31}$/.test(key)) {
+    fail('الكود في الرابط ناقص أو فيه حروف مش صح. اتأكد إنك ماسح الكود كامل.');
+    return;
+  }
+
+  var timer = setTimeout(function () {
+    fail('التحويل أخد وقت أطول من المتوقع. جرّب تاني أو كلّم KIRO.');
+  }, 12000);
+
+  fetch(CLIENT_JSON + '?v=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+    .then(function (data) {
+      if (done) return;
+      var list = (data && data.clients) || [];
+      var hit = null;
+      for (var i = 0; i < list.length; i++) {
+        if (String((list[i] || {}).k || '').toLowerCase() === key) { hit = list[i]; break; }
+      }
+      if (!hit) { clearTimeout(timer); fail('مفيش عميل بالكود ده. اتأكد من الكود المطبوع أو كلّم KIRO.'); return; }
+      var dest = safeDest(hit.dest);
+      if (!dest) { clearTimeout(timer); fail('لينك العميل مش مظبوط. كلّم KIRO يصلّحه.'); return; }
+      clearTimeout(timer);
+      title.textContent = 'بنحوّلك لصفحة العميل…';
+      msg.textContent = dest.replace(/^https?:\/\//, '');
+      msg.classList.add('mono');
+      golink.href = dest;
+      go.style.display = 'block';
+      setTimeout(function () { location.replace(dest); }, 120);
+    })
+    .catch(function () {
+      clearTimeout(timer);
+      fail('مش قادرين نفتح الرابط دلوقتي. جرّب تاني بعد شوية أو كلّم KIRO.');
+    });
+})();
+</script>
+</body>
+</html>

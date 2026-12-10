@@ -109,6 +109,11 @@
       }
       if (!hit) { clearTimeout(timer); fail('مفيش عميل بالكود ده. اتأكد من الكود المطبوع أو كلّم KIRO.'); return; }
       var dest = safeDest(hit.dest);
+      if (!dest && Array.isArray(hit.links) && hit.links.length) {
+        clearTimeout(timer);
+        location.replace('../p/?k=' + encodeURIComponent(key));
+        return;
+      }
       if (!dest) { clearTimeout(timer); fail('لينك العميل مش مظبوط. كلّم KIRO يصلّحه.'); return; }
       clearTimeout(timer);
       title.textContent = 'بنحوّلك لصفحة العميل…';

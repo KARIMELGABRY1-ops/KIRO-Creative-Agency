@@ -4,8 +4,41 @@
   "clients": [
     {
       "k": "demo",
-      "name": "تجربة داخلية (امسحها بعد الاختبار)",
+      "name": "تجربة داخلية (بيانات وهمية)",
+      "type": "link",
       "dest": "https://example.com/"
+    },
+    {
+      "k": "demopage",
+      "name": "صفحة تجربة — بيانات وهمية",
+      "type": "page",
+      "tagline": "مثال لصفحة روابط عميل (مش عميل حقيقي)",
+      "links": [
+        {
+          "t": "youtube",
+          "u": "https://www.youtube.com/"
+        },
+        {
+          "t": "tiktok",
+          "u": "https://www.tiktok.com/"
+        },
+        {
+          "t": "telegram",
+          "u": "https://t.me/telegram"
+        },
+        {
+          "t": "whatsapp",
+          "u": "https://wa.me/201000000000"
+        },
+        {
+          "t": "call",
+          "u": "tel:+20100000000"
+        },
+        {
+          "t": "website",
+          "u": "https://example.com/"
+        }
+      ]
     }
   ]
 }

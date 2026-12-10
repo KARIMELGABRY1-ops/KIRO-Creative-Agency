@@ -278,6 +278,9 @@
         <label for="kiro-preset">ستايل جاهز
           <select id="kiro-preset"><option value="custom">مخصص</option><option value="classic">كلاسيك أسود</option><option value="kiro">هوية كيرو (كحلي وذهبي)</option></select>
         </label>
+        <label for="kiro-eye">شكل مركز الأركان
+          <select id="kiro-eye"><option value="square">مربّع (الأنسب للطباعة)</option><option value="round">مركز مدوّر</option></select>
+        </label>
         <label class="kiro-check" for="kiro-eye-accent"><input id="kiro-eye-accent" type="checkbox"> الأركان التلاتة بلون تاني</label>
         <label for="kiro-eye-color" id="kiro-eye-color-label" hidden>لون الأركان
           <span class="kiro-colorwrap"><input id="kiro-eye-color" type="color" value="#8a6420" aria-label="لون الأركان"></span>
@@ -883,7 +886,7 @@ function escapeXml(value) {
     return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-const QR_DEFAULTS = { fg: '#000000', fg2: null, angle: 45, eyeColor: null };
+const QR_DEFAULTS = { fg: '#000000', fg2: null, angle: 45, eyeColor: null, eye: 'square' };
 
 function qrLuminance(hex) {
     const v = String(hex || '').replace('#', '');
@@ -919,7 +922,12 @@ function qrSvg(text, shape = 'square', logo = null, style = {}) {
         // circular eye styles failed decode tests at print sizes, so the only
         // eye option is colour: the three eyes can take a second solid colour.
         const eyeFill = opts.eyeColor || fill;
-        return `<rect x="${X + 0.5}" y="${Y + 0.5}" width="6" height="6" fill="none" stroke="${eyeFill}" stroke-width="1"/><rect x="${X + 2}" y="${Y + 2}" width="3" height="3" fill="${eyeFill}"/>`;
+        // The outer ring keeps its exact 7x7 geometry and 1-module thickness:
+        // rounding the ring (or making it circular) broke decoding at print
+        // sizes in testing. Rounding only the inner 3x3 centre stayed readable
+        // down to 240px in both decoders, so that is the one shape option.
+        const ctr = opts.eye === 'round' ? `rx="0.7"` : '';
+        return `<rect x="${X + 0.5}" y="${Y + 0.5}" width="6" height="6" fill="none" stroke="${eyeFill}" stroke-width="1"/><rect x="${X + 2}" y="${Y + 2}" width="3" height="3" ${ctr} fill="${eyeFill}"/>`;
     };
     const eyes = eyeMarkup(0, 0) + eyeMarkup(size - 7, 0) + eyeMarkup(0, size - 7);
     let path = '', shapes = '', bars = '', logoMarkup = '', logoSkipped = false;
@@ -973,7 +981,7 @@ const bcMeta = document.getElementById('kiro-bc-meta');
 const bcNote = document.getElementById('kiro-bc-note');
 const qrError = document.getElementById('kiro-qr-error');
 const bcError = document.getElementById('kiro-bc-error');
-const state = { qr: null, bc: null, text: '', logo: KIRO_LOGO, style: { fg: '#000000', fg2: null, angle: 45, eyeColor: null } };
+const state = { qr: null, bc: null, text: '', logo: KIRO_LOGO, style: { fg: '#000000', fg2: null, angle: 45, eyeColor: null, eye: 'square' } };
 const shape = document.getElementById('kiro-shape');
 const logoError = document.getElementById('kiro-logo-error');
 
@@ -1107,6 +1115,7 @@ input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') render();
 });
 
+const eyeSelect2 = document.getElementById('kiro-eye');
 const eyeAccent = document.getElementById('kiro-eye-accent');
 const eyeColorInput = document.getElementById('kiro-eye-color');
 const eyeColorLabel = document.getElementById('kiro-eye-color-label');
@@ -1121,8 +1130,8 @@ const contrastNote = document.getElementById('kiro-contrast');
 const shapeSelect = document.getElementById('kiro-shape');
 const presetSelect = document.getElementById('kiro-preset');
 const PRESETS = {
-    classic: { shape: 'square', fg: '#000000', grad: false, fg2: '#b4893a', angle: '45', accent: false, eyeColor: '#8a6420' },
-    kiro: { shape: 'square', fg: '#10243f', grad: true, fg2: '#b4893a', angle: '45', accent: true, eyeColor: '#8a6420' }
+    classic: { shape: 'square', fg: '#000000', grad: false, fg2: '#b4893a', angle: '45', accent: false, eyeColor: '#8a6420', eye: 'square' },
+    kiro: { shape: 'square', fg: '#10243f', grad: true, fg2: '#b4893a', angle: '45', accent: true, eyeColor: '#8a6420', eye: 'round' }
 };
 presetSelect.addEventListener('change', () => {
     const p = PRESETS[presetSelect.value];
@@ -1130,6 +1139,7 @@ presetSelect.addEventListener('change', () => {
     shapeSelect.value = p.shape;
     eyeAccent.checked = p.accent;
     eyeColorInput.value = p.eyeColor;
+    eyeSelect2.value = p.eye;
     colorInput.value = p.fg;
     hexInput.value = p.fg;
     gradCheck.checked = p.grad;
@@ -1138,7 +1148,7 @@ presetSelect.addEventListener('change', () => {
     syncGradientFields();
     render();
 });
-[shapeSelect, colorInput, hexInput, gradCheck, color2Input, angleSelect, eyeAccent, eyeColorInput].forEach((el) => {
+[shapeSelect, colorInput, hexInput, gradCheck, color2Input, angleSelect, eyeAccent, eyeColorInput, eyeSelect2].forEach((el) => {
     el.addEventListener('input', () => { presetSelect.value = 'custom'; });
     el.addEventListener('change', () => { presetSelect.value = 'custom'; });
 });
@@ -1148,7 +1158,8 @@ function qrStyle() {
         fg: colorInput.value || '#000000',
         fg2: gradCheck.checked ? (color2Input.value || '#b4893a') : null,
         angle: Number(angleSelect.value) || 0,
-        eyeColor: eyeAccent.checked ? (eyeColorInput.value || '#8a6420') : null
+        eyeColor: eyeAccent.checked ? (eyeColorInput.value || '#8a6420') : null,
+        eye: eyeSelect2.value || 'square'
     };
 }
 
@@ -1180,6 +1191,7 @@ gradCheck.addEventListener('change', () => { syncGradientFields(); render(); });
 color2Input.addEventListener('input', render);
 angleSelect.addEventListener('change', render);
 eyeAccent.addEventListener('change', () => { syncEyeFields(); render(); });
+eyeSelect2.addEventListener('change', render);
 eyeColorInput.addEventListener('input', render);
 function syncEyeFields() { eyeColorLabel.hidden = !eyeAccent.checked; }
 syncGradientFields();

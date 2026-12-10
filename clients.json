@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "updated": "2026-12-10",
+  "clients": [
+    {
+      "k": "demo",
+      "name": "تجربة داخلية (امسحها بعد الاختبار)",
+      "dest": "https://example.com/"
+    }
+  ]
+}

@@ -108,6 +108,11 @@
   .kiro-custom label { display: grid; gap: 4px; font-size: 13px; min-width: 0; }
   .kiro-custom select, .kiro-custom input { min-height: 44px; max-width: 100%; font: inherit; }
   .kiro-custom select { padding: 0 8px; background: #fff; border: 1px solid var(--hair); border-radius: 8px; }
+  .kiro-colorwrap { display: flex; gap: 6px; align-items: center; }
+  .kiro-colorwrap input[type="color"] { width: 46px; height: 44px; padding: 3px; border: 1px solid var(--hair); border-radius: 8px; background: #fff; cursor: pointer; }
+  .kiro-colorwrap input[type="text"] { width: 96px; min-height: 44px; padding: 0 8px; font-family: var(--mono); font-size: 13px; border: 1px solid var(--hair); border-radius: 8px; background: #fff; direction: ltr; }
+  .kiro-custom label.kiro-check { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .kiro-custom label.kiro-check input { min-height: 0; width: 18px; height: 18px; accent-color: var(--gold); }
   .kiro-meta { direction: rtl; text-align: right; font-family: var(--sans); }
   .kiro-actions { display: flex; flex-wrap: wrap; gap: 10px; }
   .kiro-foot {
@@ -270,7 +275,25 @@
         <label for="kiro-shape">شكل وحدات الـQR
           <select id="kiro-shape"><option value="square">مربّع</option><option value="rounded">حواف مدوّرة</option><option value="dots">نقط</option><option value="diamond">معيّن</option><option value="bars">خطوط رأسية</option></select>
         </label>
+        <label for="kiro-preset">ستايل جاهز
+          <select id="kiro-preset"><option value="custom">مخصص</option><option value="classic">كلاسيك أسود</option><option value="kiro">هوية كيرو (كحلي وذهبي)</option></select>
+        </label>
+        <label class="kiro-check" for="kiro-eye-accent"><input id="kiro-eye-accent" type="checkbox"> الأركان التلاتة بلون تاني</label>
+        <label for="kiro-eye-color" id="kiro-eye-color-label" hidden>لون الأركان
+          <span class="kiro-colorwrap"><input id="kiro-eye-color" type="color" value="#8a6420" aria-label="لون الأركان"></span>
+        </label>
+        <label for="kiro-color">لون الكود
+          <span class="kiro-colorwrap"><input id="kiro-color" type="color" value="#000000" aria-label="لون الكود"><input id="kiro-hex" type="text" dir="ltr" maxlength="7" value="#000000" spellcheck="false" aria-label="كود اللون"></span>
+        </label>
+        <label class="kiro-check" for="kiro-grad"><input id="kiro-grad" type="checkbox"> تدريجة لون</label>
+        <label for="kiro-color2" id="kiro-color2-label" hidden>لون تاني
+          <span class="kiro-colorwrap"><input id="kiro-color2" type="color" value="#b4893a" aria-label="اللون التاني"></span>
+        </label>
+        <label for="kiro-angle" id="kiro-angle-label" hidden>اتجاه التدريجة
+          <select id="kiro-angle"><option value="45">قطري ↘</option><option value="0">أفقي →</option><option value="90">رأسي ↓</option><option value="135">قطري ↙</option></select>
+        </label>
       </div>
+      <div class="kiro-note" id="kiro-contrast" hidden></div>
       <div class="kiro-error" id="kiro-logo-error" role="status"></div>
       <div class="kiro-stage"><img id="kiro-qr-image" alt="كود QR"></div>
       <div class="kiro-meta" id="kiro-qr-meta"></div>
@@ -860,12 +883,46 @@ function escapeXml(value) {
     return String(value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function qrSvg(text, shape = 'square', logo = null) {
+const QR_DEFAULTS = { fg: '#000000', fg2: null, angle: 45, eyeColor: null };
+
+function qrLuminance(hex) {
+    const v = String(hex || '').replace('#', '');
+    if (!/^[0-9a-f]{6}$/i.test(v)) return 0;
+    const parts = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255);
+    const lin = parts.map((c) => (c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)));
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2];
+}
+
+// Contrast of a colour against the white paper a QR needs. Below ~3 the code gets risky.
+function qrContrast(hex) { return 1.05 / (qrLuminance(hex) + 0.05); }
+
+function qrSvg(text, shape = 'square', logo = null, style = {}) {
+    const opts = Object.assign({}, QR_DEFAULTS, style);
     const q = qrEncode(text, 0, -1, Boolean(logo));
     const { size, modules, reserved, version } = q;
     const quiet = 4;
     const dim = size + quiet * 2;
-    let path = '', shapes = '', logoMarkup = '', logoSkipped = false;
+    let fill = opts.fg;
+    let defs = '';
+    if (opts.fg2) {
+        const angle = Number(opts.angle) || 0;
+        const rad = (angle * Math.PI) / 180;
+        const dx = Math.cos(rad) / 2, dy = Math.sin(rad) / 2;
+        const half = dim / 2;
+        defs = `<defs><linearGradient id="kiroGrad" gradientUnits="userSpaceOnUse" x1="${(half - dx * dim).toFixed(2)}" y1="${(half - dy * dim).toFixed(2)}" x2="${(half + dx * dim).toFixed(2)}" y2="${(half + dy * dim).toFixed(2)}"><stop offset="0" stop-color="${opts.fg}"/><stop offset="1" stop-color="${opts.fg2}"/></linearGradient></defs>`;
+        fill = 'url(#kiroGrad)';
+    }
+    const isFinder = (x, y) => (x < 7 && y < 7) || (x >= size - 7 && y < 7) || (x < 7 && y >= size - 7);
+    const eyeMarkup = (ox, oy) => {
+        const X = ox + quiet, Y = oy + quiet;
+        // The finder eyes keep their exact 1:1:3:1:1 geometry. Rounded and
+        // circular eye styles failed decode tests at print sizes, so the only
+        // eye option is colour: the three eyes can take a second solid colour.
+        const eyeFill = opts.eyeColor || fill;
+        return `<rect x="${X + 0.5}" y="${Y + 0.5}" width="6" height="6" fill="none" stroke="${eyeFill}" stroke-width="1"/><rect x="${X + 2}" y="${Y + 2}" width="3" height="3" fill="${eyeFill}"/>`;
+    };
+    const eyes = eyeMarkup(0, 0) + eyeMarkup(size - 7, 0) + eyeMarkup(0, size - 7);
+    let path = '', shapes = '', bars = '', logoMarkup = '', logoSkipped = false;
     if (logo) {
         const outer = Math.max(5, 2 * Math.floor((size * .21 - 1) / 2) + 1);
         const start = (size - outer) / 2;
@@ -877,7 +934,6 @@ function qrSvg(text, shape = 'square', logo = null) {
         if (collides) logoSkipped = true;
         else logoMarkup = `<rect x="${start + quiet}" y="${start + quiet}" width="${outer}" height="${outer}" fill="#fff"/><image x="${start + quiet + .75}" y="${start + quiet + .75}" width="${outer - 1.5}" height="${outer - 1.5}" href="${logo}" preserveAspectRatio="xMidYMid meet"/>`;
     }
-    let bars = '';
     if (shape === 'bars') {
         for (let x = 0; x < size; x++) {
             let y = 0;
@@ -893,6 +949,7 @@ function qrSvg(text, shape = 'square', logo = null) {
     }
     for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
         if (!modules[y][x]) continue;
+        if (isFinder(x, y)) continue;
         const X = x + quiet, Y = y + quiet;
         if (reserved[y][x]) { path += `M${X} ${Y}h1v1h-1z`; continue; }
         if (shape === 'dots') shapes += `<circle cx="${X + .5}" cy="${Y + .5}" r=".48"/>`;
@@ -901,7 +958,7 @@ function qrSvg(text, shape = 'square', logo = null) {
         else if (shape === 'bars') { /* drawn in the column pass above */ }
         else path += `M${X} ${Y}h1v1h-1z`;
     }
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}"><rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="#000" shape-rendering="crispEdges"/><g fill="#000">${shapes}${bars}</g>${logoMarkup}</svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${dim}" height="${dim}" viewBox="0 0 ${dim} ${dim}">${defs}<rect width="${dim}" height="${dim}" fill="#fff"/><path d="${path}" fill="${fill}" shape-rendering="crispEdges"/><g fill="${fill}">${shapes}${bars}</g><g>${eyes}</g>${logoMarkup}</svg>`;
     return { svg, size, version, dim, logoSkipped };
 }
 
@@ -916,7 +973,7 @@ const bcMeta = document.getElementById('kiro-bc-meta');
 const bcNote = document.getElementById('kiro-bc-note');
 const qrError = document.getElementById('kiro-qr-error');
 const bcError = document.getElementById('kiro-bc-error');
-const state = { qr: null, bc: null, text: '', logo: KIRO_LOGO };
+const state = { qr: null, bc: null, text: '', logo: KIRO_LOGO, style: { fg: '#000000', fg2: null, angle: 45, eyeColor: null } };
 const shape = document.getElementById('kiro-shape');
 const logoError = document.getElementById('kiro-logo-error');
 
@@ -975,7 +1032,7 @@ function render() {
         return;
     }
     try {
-        const qr = qrSvg(text, shape.value, state.logo);
+        const qr = qrSvg(text, shape.value, state.logo, qrStyle());
         if (qr.logoSkipped) logoError.textContent = "اللوجو مش ظاهر عشان هيغطي علامات القراءة. قصّر النص لو عايز تضيفه.";
         state.qr = qr;
         qrImage.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(qr.svg);
@@ -1002,6 +1059,7 @@ function render() {
         bcError.textContent = error.message;
     }
     for (const id of ["bc-svg", "bc-png"]) document.getElementById("kiro-" + id).disabled = !state.bc;
+    updateContrastNote();
 }
 
 async function saveQrPng() {
@@ -1040,7 +1098,8 @@ document.getElementById('kiro-bc-png').addEventListener('click', saveBcPng);
 document.getElementById('kiro-bc-svg').addEventListener('click', saveBcSvg);
 document.getElementById('kiro-print').addEventListener('click', () => window.print());
 document.getElementById('kiro-reset').addEventListener('click', () => {
-    input.value = KIRO_LINK;
+    
+input.value = KIRO_LINK;
     render();
 });
 input.addEventListener('input', render);
@@ -1048,6 +1107,83 @@ input.addEventListener('keydown', (event) => {
     if (event.key === 'Enter') render();
 });
 
+const eyeAccent = document.getElementById('kiro-eye-accent');
+const eyeColorInput = document.getElementById('kiro-eye-color');
+const eyeColorLabel = document.getElementById('kiro-eye-color-label');
+const colorInput = document.getElementById('kiro-color');
+const hexInput = document.getElementById('kiro-hex');
+const gradCheck = document.getElementById('kiro-grad');
+const color2Input = document.getElementById('kiro-color2');
+const color2Label = document.getElementById('kiro-color2-label');
+const angleSelect = document.getElementById('kiro-angle');
+const angleLabel = document.getElementById('kiro-angle-label');
+const contrastNote = document.getElementById('kiro-contrast');
+const shapeSelect = document.getElementById('kiro-shape');
+const presetSelect = document.getElementById('kiro-preset');
+const PRESETS = {
+    classic: { shape: 'square', fg: '#000000', grad: false, fg2: '#b4893a', angle: '45', accent: false, eyeColor: '#8a6420' },
+    kiro: { shape: 'square', fg: '#10243f', grad: true, fg2: '#b4893a', angle: '45', accent: true, eyeColor: '#8a6420' }
+};
+presetSelect.addEventListener('change', () => {
+    const p = PRESETS[presetSelect.value];
+    if (!p) return;
+    shapeSelect.value = p.shape;
+    eyeAccent.checked = p.accent;
+    eyeColorInput.value = p.eyeColor;
+    colorInput.value = p.fg;
+    hexInput.value = p.fg;
+    gradCheck.checked = p.grad;
+    color2Input.value = p.fg2;
+    angleSelect.value = p.angle;
+    syncGradientFields();
+    render();
+});
+[shapeSelect, colorInput, hexInput, gradCheck, color2Input, angleSelect, eyeAccent, eyeColorInput].forEach((el) => {
+    el.addEventListener('input', () => { presetSelect.value = 'custom'; });
+    el.addEventListener('change', () => { presetSelect.value = 'custom'; });
+});
+
+function qrStyle() {
+    return {
+        fg: colorInput.value || '#000000',
+        fg2: gradCheck.checked ? (color2Input.value || '#b4893a') : null,
+        angle: Number(angleSelect.value) || 0,
+        eyeColor: eyeAccent.checked ? (eyeColorInput.value || '#8a6420') : null
+    };
+}
+
+function updateContrastNote() {
+    const s = qrStyle();
+    let worst = s.fg2 ? Math.min(qrContrast(s.fg), qrContrast(s.fg2)) : qrContrast(s.fg);
+    if (s.eyeColor) worst = Math.min(worst, qrContrast(s.eyeColor));
+    if (worst < 3) {
+        contrastNote.hidden = false;
+        contrastNote.textContent = 'الألوان دي فاتحة على الخلفية البيضاء، الكود ممكن ميقراش. اختار لون أغمق أو ارجع للأسود.';
+    } else {
+        contrastNote.hidden = true;
+        contrastNote.textContent = '';
+    }
+}
+
+function syncGradientFields() {
+    color2Label.hidden = !gradCheck.checked;
+    angleLabel.hidden = !gradCheck.checked;
+}
+
+colorInput.addEventListener('input', () => { hexInput.value = colorInput.value; render(); });
+hexInput.addEventListener('input', () => {
+    let v = hexInput.value.trim();
+    if (v && v[0] !== '#') v = '#' + v;
+    if (/^#[0-9a-f]{6}$/i.test(v)) { colorInput.value = v; render(); }
+});
+gradCheck.addEventListener('change', () => { syncGradientFields(); render(); });
+color2Input.addEventListener('input', render);
+angleSelect.addEventListener('change', render);
+eyeAccent.addEventListener('change', () => { syncEyeFields(); render(); });
+eyeColorInput.addEventListener('input', render);
+function syncEyeFields() { eyeColorLabel.hidden = !eyeAccent.checked; }
+syncGradientFields();
+syncEyeFields();
 input.value = KIRO_LINK;
 document.getElementById('kiro-link-text').textContent = KIRO_LINK;
 document.getElementById('kiro-copy').addEventListener('click', async (event) => {

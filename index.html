@@ -124,7 +124,7 @@
   @media print {
     @page { size: A4; margin: 14mm; }
     body { background: #fff; }
-    .kiro-top, .kiro-lede, h1, .kiro-field, .kiro-actions, .kiro-custom, #kiro-logo-error, .kiro-meta, .kiro-note, .kiro-foot { display: none !important; }
+    .kiro-top, .kiro-lede, h1, .kiro-field, .kiro-actions, .kiro-custom, #kiro-logo-error, .kiro-meta, .kiro-note, .kiro-foot, .kiro-clients { display: none !important; }
     .kiro-wrap { padding: 0; max-width: none; }
     .kiro-grid { display: block; margin: 0; }
     .kiro-card { border: 0; padding: 0 0 18mm; box-shadow: none; page-break-inside: avoid; }
@@ -133,6 +133,37 @@
     #kiro-qr-image { width: 70mm; }
     #kiro-bc-image { width: 100%; }
   }
+  /* ---- client links ---- */
+  .kiro-clients {
+    background: var(--card); border: 1px solid var(--hair); border-radius: var(--radius);
+    padding: 20px; margin: 0 0 22px; box-shadow: 0 1px 2px rgba(16,17,18,.04);
+  }
+  .kc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+  .kc-head h2 { margin: 0; font-size: 13px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; }
+  .kc-badge { font-size: 11.5px; font-weight: 600; border-radius: 999px; padding: 4px 10px; background: var(--gold-soft); color: #8a5a12; border: 1px solid #eadfc8; }
+  .kc-badge.ok { background: #e9f5ec; color: #1f6b34; border-color: #cfe6d5; }
+  .kc-hint { margin: 0 0 14px; font-size: 13.5px; color: var(--ink-2); }
+  .kc-hint code { font-family: var(--mono); font-size: 12px; background: var(--paper); border: 1px solid var(--hair); border-radius: 6px; padding: 1px 6px; direction: ltr; display: inline-block; }
+  .kc-form { display: grid; grid-template-columns: 1fr 1fr 150px; gap: 12px; align-items: end; }
+  .kc-form label { display: grid; gap: 6px; font-size: 12px; letter-spacing: .06em; color: var(--ink-2); font-weight: 600; }
+  .kc-form input { font: inherit; font-size: 14px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: 10px; background: var(--paper); color: var(--ink); }
+  .kc-form input:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px var(--gold-soft); }
+  .kc-form input[dir="ltr"] { direction: ltr; text-align: left; font-family: var(--mono); font-size: 13px; }
+  .kc-form input:disabled { opacity: .6; }
+  .kc-form-actions { display: flex; gap: 10px; grid-column: 1 / -1; flex-wrap: wrap; }
+  .kc-tablewrap { margin-top: 16px; overflow-x: auto; }
+  .kc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .kc-table th { text-align: right; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); font-weight: 600; padding: 0 8px 8px; border-bottom: 1px solid var(--hair); white-space: nowrap; }
+  .kc-table td { padding: 10px 8px; border-bottom: 1px solid var(--hair); vertical-align: middle; }
+  .kc-table tr:last-child td { border-bottom: 0; }
+  .kc-link, .kc-dest { font-family: var(--mono); font-size: 11.5px; direction: ltr; text-align: left; color: var(--ink-2); overflow-wrap: anywhere; }
+  .kc-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  .kc-actions button { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .kc-empty { font-size: 13px; color: var(--ink-2); margin: 12px 0 0; }
+  .kc-how { margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+  .kc-how summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+  .kc-how code { font-family: var(--mono); font-size: 12px; }
+  @media (max-width: 820px) { .kc-form { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -147,6 +178,53 @@
     اكتب الرابط أو النص، وهيظهر لك كود QR وباركود خطي في نفس اللحظة. نزّلهم SVG للطباعة الاحترافية أو PNG بدقة عالية،
     والرابط الثابت اللي تحت هو اللي تطبعه على وشوش الكروت والمنتجات: تقدر تحدّث محتوى الصفحة من غير ما تعيد الطباعة، طالما الرابط نفسه شغّال ومتغيّرش.
   </p>
+
+  <section class="kiro-clients" id="kiro-clients">
+    <div class="kc-head">
+      <h2>روابط العملاء | Client links</h2>
+      <span class="kc-badge" id="kc-badge">مش منشور بعد</span>
+    </div>
+    <p class="kc-hint">
+      لكل عميل رابط ثابت باسم KIRO Creative Agency شكله كده
+      <code dir="ltr">/KIRO-Creative-Agency/c/?k=xxxxx</code>.
+      الـQR بيتطبع مرة واحدة بس: لو غيّرت لينك العميل بعدين، نفس الكود المطبوع يودّي على اللينك الجديد من غير إعادة طباعة.
+    </p>
+    <div class="kc-form">
+      <label for="kc-name">اسم العميل
+        <input id="kc-name" type="text" placeholder="مثال: مستر أحمد" autocomplete="off">
+      </label>
+      <label for="kc-dest">لينك العميل (الوجهة)
+        <input id="kc-dest" type="url" dir="ltr" placeholder="https://example.com" autocomplete="off" spellcheck="false">
+      </label>
+      <label for="kc-slug">كود الرابط
+        <input id="kc-slug" type="text" dir="ltr" maxlength="12" autocomplete="off" spellcheck="false">
+      </label>
+      <div class="kc-form-actions">
+        <button id="kc-save" type="button">اعمل الرابط والـQR</button>
+        <button id="kc-new" class="kiro-ghost" type="button">عميل جديد</button>
+      </div>
+    </div>
+    <div class="kiro-error" id="kc-error" role="status"></div>
+    <div class="kc-tablewrap">
+      <table class="kc-table" id="kc-table" hidden>
+        <thead><tr><th>العميل</th><th>الرابط المطبوع</th><th>الوجهة</th><th></th></tr></thead>
+        <tbody id="kc-tbody"></tbody>
+      </table>
+      <p class="kc-empty" id="kc-empty">مفيش عملاء لسه. أول عميل هيتضاف هنا.</p>
+    </div>
+    <div class="kiro-actions" style="margin-top:14px">
+      <button id="kc-download" class="kiro-ghost" type="button">نزّل clients.json</button>
+      <button id="kc-copy" class="kiro-ghost" type="button">انسخ JSON</button>
+    </div>
+    <details class="kc-how">
+      <summary>إزاي الروابط دي بتشتغل؟</summary>
+      <p>
+        الأكواد بتقرأ من ملف <code>clients.json</code> المنشور على نفس الموقع. لما تضيف عميل أو تغيّر وجهة حد،
+        نزّل الملف وارفعه على المستودع (أو ابعت لـ Instinct يرفعه). بعد الرفع كل الأكواد المطبوعة القديمة تفضل شغالة
+        وبتودّي على الوجهة الجديدة. متغيّرش كود الرابط بعد الطباعة، عشان الكود القديم يفضل شغال.
+      </p>
+    </details>
+  </section>
 
   <section class="kiro-field">
     <label for="kiro-input">الرابط أو النص اللي عايز تحوّله لكود</label>
@@ -979,6 +1057,201 @@ logoInput.addEventListener('change', async () => {
     }
 });
 
+// ---- KIRO client links: one stable KIRO-branded link per client, destination editable later ----
+const CLIENT_BASE = 'https://karimelgabry1-ops.github.io/KIRO-Creative-Agency/c/';
+const KC_KEY = 'kiro-clients-v1';
+const kc = { clients: [], published: null, editing: null };
+const kcName = document.getElementById('kc-name');
+const kcDest = document.getElementById('kc-dest');
+const kcSlug = document.getElementById('kc-slug');
+const kcError = document.getElementById('kc-error');
+const kcTbody = document.getElementById('kc-tbody');
+const kcTable = document.getElementById('kc-table');
+const kcEmpty = document.getElementById('kc-empty');
+const kcBadge = document.getElementById('kc-badge');
+const kcSaveBtn = document.getElementById('kc-save');
+
+function kcRandSlug() {
+    const abc = 'abcdefghjkmnpqrstuvwxyz23456789';
+    let out = '';
+    for (let i = 0; i < 5; i++) out += abc[Math.floor(Math.random() * abc.length)];
+    return out;
+}
+
+function kcLink(slug) { return CLIENT_BASE + '?k=' + slug; }
+
+function kcCleanSlug(value) {
+    return String(value || '').toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '').slice(0, 12);
+}
+
+function kcDestValue(value) {
+    let v = String(value || '').trim();
+    if (!v) throw new Error('اكتب لينك العميل الأول.');
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v;
+    let u;
+    try { u = new URL(v); } catch (error) { throw new Error('اللينك مش صح. اكتبه زي https://example.com'); }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('اللينك لازم يبدأ بـ http أو https.');
+    if (!u.hostname || u.hostname.indexOf('.') < 0) throw new Error('اللينك مش صح. اكتب الدومين كامل زي https://example.com');
+    return u.href;
+}
+
+function kcSaveLocal() {
+    try { localStorage.setItem(KC_KEY, JSON.stringify(kc.clients)); } catch (error) {}
+}
+
+function kcPayload() {
+    return { version: 1, updated: new Date().toISOString().slice(0, 10), clients: kc.clients.map((c) => ({ k: c.k, name: c.name, dest: c.dest })) };
+}
+
+function kcJson(pretty) { return JSON.stringify(kcPayload(), null, pretty ? 2 : 0); }
+
+function kcUpdateBadge() {
+    const local = JSON.stringify(kc.clients.map((c) => ({ k: c.k, name: c.name, dest: c.dest })));
+    const published = kc.published ? JSON.stringify((kc.published.clients || []).map((c) => ({ k: String(c.k || '').toLowerCase(), name: c.name || '', dest: c.dest || '' }))) : null;
+    if (published === null) { kcBadge.textContent = 'مش منشور بعد'; kcBadge.classList.remove('ok'); }
+    else if (published === local) { kcBadge.textContent = 'منشور على الموقع ✓'; kcBadge.classList.add('ok'); }
+    else { kcBadge.textContent = 'فيه تغييرات لسه مش منشورة'; kcBadge.classList.remove('ok'); }
+}
+
+function kcRenderTable() {
+    kcTbody.innerHTML = '';
+    kcTable.hidden = kc.clients.length === 0;
+    kcEmpty.hidden = kc.clients.length > 0;
+    kc.clients.forEach((client) => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = client.name || client.k;
+        const tdLink = document.createElement('td');
+        const linkEl = document.createElement('div');
+        linkEl.className = 'kc-link';
+        linkEl.textContent = kcLink(client.k);
+        tdLink.appendChild(linkEl);
+        const tdDest = document.createElement('td');
+        const destEl = document.createElement('div');
+        destEl.className = 'kc-dest';
+        destEl.textContent = client.dest;
+        tdDest.appendChild(destEl);
+        const tdAct = document.createElement('td');
+        const wrap = document.createElement('div');
+        wrap.className = 'kc-actions';
+        wrap.innerHTML = '<button type="button" class="kiro-ghost" data-act="qr" data-k="' + client.k + '">اعمل QR</button>' +
+            '<button type="button" class="kiro-ghost" data-act="edit" data-k="' + client.k + '">تعديل الوجهة</button>' +
+            '<button type="button" class="kiro-ghost" data-act="del" data-k="' + client.k + '">حذف</button>';
+        tdAct.appendChild(wrap);
+        tr.append(tdName, tdLink, tdDest, tdAct);
+        kcTbody.appendChild(tr);
+    });
+}
+
+function kcResetForm() {
+    kc.editing = null;
+    kcName.value = '';
+    kcDest.value = '';
+    kcSlug.value = kcRandSlug();
+    kcSlug.disabled = false;
+    kcSaveBtn.textContent = 'اعمل الرابط والـQR';
+    kcError.textContent = '';
+}
+
+kcSaveBtn.addEventListener('click', () => {
+    kcError.textContent = '';
+    let dest;
+    try { dest = kcDestValue(kcDest.value); } catch (error) { kcError.textContent = error.message; return; }
+    const name = kcName.value.trim() || 'عميل';
+    if (kc.editing) {
+        const current = kc.clients.find((c) => c.k === kc.editing);
+        if (current) { current.name = name; current.dest = dest; }
+        kcResetForm();
+        kcSaveLocal();
+        kcRenderTable();
+        kcUpdateBadge();
+        return;
+    }
+    let slug = kcCleanSlug(kcSlug.value) || kcRandSlug();
+    while (kc.clients.some((c) => c.k === slug)) slug = kcRandSlug();
+    kc.clients.push({ k: slug, name: name, dest: dest });
+    kcSaveLocal();
+    kcRenderTable();
+    kcUpdateBadge();
+    kcResetForm();
+    input.value = kcLink(slug);
+    render();
+    document.getElementById('kiro-qr-image').scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+
+document.getElementById('kc-new').addEventListener('click', kcResetForm);
+
+kcTbody.addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-act]');
+    if (!btn) return;
+    const slug = btn.getAttribute('data-k');
+    const client = kc.clients.find((c) => c.k === slug);
+    if (!client) return;
+    const act = btn.getAttribute('data-act');
+    if (act === 'qr') {
+        input.value = kcLink(client.k);
+        render();
+        document.getElementById('kiro-qr-image').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+    }
+    if (act === 'edit') {
+        kc.editing = client.k;
+        kcName.value = client.name || '';
+        kcDest.value = client.dest;
+        kcSlug.value = client.k;
+        kcSlug.disabled = true;
+        kcSaveBtn.textContent = 'احفظ التعديل';
+        kcDest.focus();
+        return;
+    }
+    if (act === 'del') {
+        if (!confirm('تشيل العميل "' + (client.name || client.k) + '"؟ أي كود مطبوع بالرابط ده هيقف.')) return;
+        kc.clients = kc.clients.filter((c) => c.k !== client.k);
+        kcSaveLocal();
+        kcRenderTable();
+        kcUpdateBadge();
+    }
+});
+
+document.getElementById('kc-download').addEventListener('click', () => {
+    download(new Blob([kcJson(true) + '\n'], { type: 'application/json' }), 'clients.json');
+});
+
+document.getElementById('kc-copy').addEventListener('click', async (event) => {
+    const button = event.currentTarget;
+    try {
+        await navigator.clipboard.writeText(kcJson(true));
+        button.textContent = 'اتنسخ';
+    } catch (error) {
+        button.textContent = 'مش متاح، نزّل الملف';
+    }
+    setTimeout(() => (button.textContent = 'انسخ JSON'), 2200);
+});
+
+try {
+    const raw = localStorage.getItem(KC_KEY);
+    if (raw) kc.clients = JSON.parse(raw) || [];
+} catch (error) { kc.clients = []; }
+if (!Array.isArray(kc.clients)) kc.clients = [];
+kcSlug.value = kcRandSlug();
+kcRenderTable();
+kcUpdateBadge();
+
+fetch('clients.json?v=' + Date.now(), { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((data) => {
+        if (!data || !Array.isArray(data.clients)) { kcUpdateBadge(); return; }
+        kc.published = data;
+        if (!kc.clients.length) {
+            kc.clients = data.clients.filter((c) => c && c.k).map((c) => ({ k: String(c.k).toLowerCase(), name: c.name || '', dest: c.dest || '' }));
+            kcSaveLocal();
+            kcRenderTable();
+        }
+        kcUpdateBadge();
+    })
+    .catch(() => kcUpdateBadge());
+
 </script>
 </body>
 </html>
+

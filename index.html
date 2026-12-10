@@ -317,8 +317,17 @@
         <label for="kiro-angle" id="kiro-angle-label" hidden>اتجاه التدريجة
           <select id="kiro-angle"><option value="45">قطري ↘</option><option value="0">أفقي →</option><option value="90">رأسي ↓</option><option value="135">قطري ↙</option></select>
         </label>
+        <label for="kiro-print">وضع الطباعة
+          <select id="kiro-print">
+            <option value="none">بدون</option>
+            <option value="card">كارت 85×55 مم</option>
+            <option value="sticker">استيكر 50×50 مم</option>
+            <option value="banner">بنر A3 (297×420 مم)</option>
+          </select>
+        </label>
       </div>
       <div class="kiro-note" id="kiro-contrast" hidden></div>
+      <div class="kiro-note" id="kiro-print-note" hidden></div>
       <div class="kiro-error" id="kiro-logo-error" role="status"></div>
       <div class="kiro-stage" id="kiro-qr-stage"><img id="kiro-qr-image" alt="كود QR"></div>
       <div class="kiro-note" id="kiro-transparent-note" hidden>المعاينة دي على خلفية غامقة للعرض بس. الملف اللي هتنزّله شفاف، فلازم تحطه على خلفية غامقة (كحلي، أسود، صورة غامقة) وتسيب الهامش الأبيض حواليه. جرّبه بكاميرا الموبايل قبل الطباعة.</div>
@@ -1136,6 +1145,7 @@ function render() {
     }
     for (const id of ["bc-svg", "bc-png"]) document.getElementById("kiro-" + id).disabled = !state.bc;
     updateContrastNote();
+    updatePrintNote();
 }
 
 async function saveQrPng() {
@@ -1185,6 +1195,11 @@ input.addEventListener('keydown', (event) => {
 
 const eyeSelect2 = document.getElementById('kiro-eye');
 const modeSelect = document.getElementById('kiro-mode');
+const PRINT_TARGETS = {
+    card: { label: 'كارت', w: 85, h: 55 },
+    sticker: { label: 'استيكر', w: 50, h: 50 },
+    banner: { label: 'بنر A3', w: 297, h: 420 }
+};
 const qrStage = document.getElementById('kiro-qr-stage');
 const transparentNote = document.getElementById('kiro-transparent-note');
 const bgInput = document.getElementById('kiro-bg');
@@ -1256,6 +1271,23 @@ function updateContrastNote() {
         contrastNote.textContent = '';
     }
 }
+
+function updatePrintNote() {
+    const sel = document.getElementById('kiro-print');
+    const note = document.getElementById('kiro-print-note');
+    if (!sel || !note) return;
+    const target = PRINT_TARGETS[sel.value];
+    if (!target || !state.qr) { note.hidden = true; note.textContent = ''; return; }
+    const minMm = Math.ceil(state.qr.dim * 0.5);
+    const room = Math.min(target.w, target.h);
+    note.hidden = false;
+    if (room < minMm) {
+        note.textContent = 'على ' + target.label + ' (' + target.w + '×' + target.h + ' مم) الكود محتاج ' + minMm + ' مم على الأقل عشان يتقرا. كبّر المقاس أو قصّر اللينك. الهامش الأبيض حوالين الكود لازم يفضل موجود.';
+    } else {
+        note.textContent = 'على ' + target.label + ' (' + target.w + '×' + target.h + ' مم) الكود هيتطبع ' + minMm + ' مم، وده مناسب. سيب الهامش الأبيض حوالين الكود من غير أي عنصر تاني فوقه.';
+    }
+}
+document.addEventListener('DOMContentLoaded', () => { const el = document.getElementById('kiro-print'); if (el) el.addEventListener('change', updatePrintNote); });
 
 function syncGradientFields() {
     color2Label.hidden = !gradCheck.checked;
@@ -1489,6 +1521,7 @@ function kcJson(pretty) {
     const clients = kc.clients.map((c) => {
         const copy = Object.assign({}, c);
         delete copy.history;
+        delete copy.style;
         return copy;
     });
     const data = { version: 1, updated: new Date().toISOString().slice(0, 10), clients: clients };
@@ -1543,6 +1576,7 @@ function kcRenderTable() {
             '<button type="button" class="kiro-ghost" data-act="del" data-k="' + client.k + '">حذف</button>' +
             '<button type="button" class="kiro-ghost" data-act="check" data-k="' + client.k + '">افحص</button>' +
             '<button type="button" class="kiro-ghost" data-act="kit" data-k="' + client.k + '">ملف التسليم</button>' +
+            '<button type="button" class="kiro-ghost" data-act="style" data-k="' + client.k + '">ستايل</button>' +
             ((client.history && client.history.length) ? '<button type="button" class="kiro-ghost" data-act="hist" data-k="' + client.k + '">السجل (' + client.history.length + ')</button>' : '');
         tdAct.appendChild(wrap);
         tr.append(tdName, tdLink, tdDest, tdAct);
@@ -1642,6 +1676,7 @@ kcTbody.addEventListener('click', (event) => {
     if (!client) return;
     const act = btn.getAttribute('data-act');
     if (act === 'qr') {
+        if (client.style) kcApplyStyle(client.style);
         input.value = kcLink(client.k, client.type === 'page' ? 'page' : 'link');
         render();
         document.getElementById('kiro-qr-image').scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1654,6 +1689,10 @@ kcTbody.addEventListener('click', (event) => {
     }
     if (act === 'check') {
         kcCheckClient(client);
+        return;
+    }
+    if (act === 'style') {
+        kcSaveStyle(client);
         return;
     }
     if (act === 'kit') {
@@ -1744,6 +1783,39 @@ function kcNormalizeRecord(record) {
     return JSON.stringify(copy);
 }
 
+// Reads the code back out of the exported file itself, using the browser's own
+// barcode reader. When the browser has none it says so instead of pretending.
+async function kcDecodeExport(client, link) {
+    const line = document.getElementById('kc-decode-line');
+    if (!line) return;
+    if (typeof BarcodeDetector === 'undefined') {
+        line.textContent = 'المتصفح ده مش بيدعم قراءة الكود جوه الصفحة. نزّل الملف وافتحه بكاميرا الموبايل قبل الطباعة.';
+        return;
+    }
+    try {
+        if (client.style) kcApplyStyle(client.style);
+        const built = qrSvg(link, shapeSelect.value, state.logo, qrStyle());
+        const png = await pngFromSvg(built.svg, 1000);
+        const bitmap = await createImageBitmap(png.blob);
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        const found = await detector.detect(bitmap);
+        const text = found && found.length ? String(found[0].rawValue || '') : '';
+        if (!text) {
+            line.className = 'kc-check-line kc-check-bad';
+            line.textContent = 'المتصفح مقدرش يقرا الكود من الملف. جرّبه بكاميرا الموبايل قبل الطباعة.';
+        } else if (text === link) {
+            line.className = 'kc-check-line kc-check-good';
+            line.textContent = 'الملف اتقرا فعلًا ورجّع نفس اللينك: ' + text;
+        } else {
+            line.className = 'kc-check-line kc-check-bad';
+            line.textContent = 'الملف اتقرا لكن رجّع لينك مختلف: ' + text;
+        }
+    } catch (error) {
+        line.className = 'kc-check-line kc-check-bad';
+        line.textContent = 'تعذّر اختبار قراءة الملف في المتصفح ده. جرّبه بكاميرا الموبايل قبل الطباعة.';
+    }
+}
+
 async function kcCheckClient(client) {
     kcOpenModal('<h3>فحص قبل التسليم</h3><p class="kc-check-line">بقرأ ملف الموقع المنشور دلوقتي...</p>');
     const link = kcLink(client.k, client.type === 'page' ? 'page' : 'link');
@@ -1767,8 +1839,10 @@ async function kcCheckClient(client) {
             rows.push('<p class="kc-check-line">عندك: <code dir="ltr">' + String(client.dest || client.tagline || '(صفحة)') + '</code></p>');
         }
     }
-    rows.push('<p class="kc-check-line">وبعد الطباعة، جرّب نسخة مطبوعة بكاميرا الموبايل. الفحص ده بيتأكد من اللينك المنشور، مش من قراءة الكود بالكاميرا.</p>');
+    rows.push('<p class="kc-check-line" id="kc-decode-line">بجرّب أقرا الكود من ملف التصدير نفسه...</p>');
+    rows.push('<p class="kc-check-line">وبعد الطباعة، جرّب نسخة مطبوعة بكاميرا الموبايل.</p>');
     kcOpenModal(rows.join(''));
+    kcDecodeExport(client, link);
 }
 
 
@@ -1869,6 +1943,43 @@ async function kcZip(files) {
     end.setUint32(12, centralSize, true);
     end.setUint32(16, offset, true);
     return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+function kcApplyStyle(style) {
+    if (!style) return;
+    if (style.shape) shapeSelect.value = style.shape;
+    if (style.eye) eyeSelect2.value = style.eye;
+    if (style.fg) { colorInput.value = style.fg; hexInput.value = style.fg; }
+    gradCheck.checked = Boolean(style.grad);
+    if (style.fg2) color2Input.value = style.fg2;
+    if (style.angle) angleSelect.value = String(style.angle);
+    eyeAccent.checked = Boolean(style.accent);
+    if (style.eyeColor) eyeColorInput.value = style.eyeColor;
+    if (style.mode) modeSelect.value = style.mode;
+    if (style.bg) bgInput.value = style.bg;
+    presetSelect.value = 'custom';
+    syncGradientFields();
+    syncEyeFields();
+    syncModeFields();
+}
+
+function kcSaveStyle(client) {
+    const st = qrStyle();
+    client.style = {
+        shape: shapeSelect.value,
+        eye: st.eye,
+        fg: st.fg,
+        grad: Boolean(st.fg2),
+        fg2: st.fg2 || '#b4893a',
+        angle: st.angle,
+        accent: Boolean(st.eyeColor),
+        eyeColor: st.eyeColor || '#8a6420',
+        mode: modeSelect.value,
+        bg: st.bg
+    };
+    kcSaveLocal();
+    kcRenderTable();
+    kcOpenModal('<h3>ستايل العميل</h3><p class="kc-check-line kc-check-good">اتحفظ ستايل ' + (client.name || client.k) + ' من الإعدادات اللي على الشاشة.</p><p class="kc-check-line">لما تدوس «اعمل QR» على العميل ده تاني، الستايل ده بيرجع لوحده. الستايل محفوظ في المتصفح ده بس، ومش بينزل في clients.json.</p>');
 }
 
 async function kcDelivery(client) {

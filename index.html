@@ -956,6 +956,7 @@ function qrSvg(text, shape = 'square', logo = null, style = {}) {
     };
     const eyes = eyeMarkup(0, 0) + eyeMarkup(size - 7, 0) + eyeMarkup(0, size - 7);
     let path = '', shapes = '', bars = '', logoMarkup = '', logoSkipped = false;
+    let clearStart = -1, clearEnd = -1;
     if (logo) {
         const outer = Math.max(5, 2 * Math.floor((size * .21 - 1) / 2) + 1);
         const start = (size - outer) / 2;
@@ -972,11 +973,15 @@ function qrSvg(text, shape = 'square', logo = null, style = {}) {
             // uses the background colour, which keeps it visible on dark plates.
             const lx = start + quiet + .75, ly = start + quiet + .75, lw = outer - 1.5;
             if (opts.transparent) {
-                // Transparent export: the plate is the code colour and the mark is
-                // knocked out of it, so the mark reads as a hole. A white mark on a
-                // transparent hole fails decode tests, so this is the tested route.
-                logoMarkup = `<rect x="${start + quiet}" y="${start + quiet}" width="${outer}" height="${outer}" fill="${fill}" mask="url(#kiroKnock)"/>`;
-                defs += `<mask id="kiroKnock" maskUnits="userSpaceOnUse" x="${start + quiet}" y="${start + quiet}" width="${outer}" height="${outer}"><rect x="${start + quiet}" y="${start + quiet}" width="${outer}" height="${outer}" fill="#fff"/><image x="${lx}" y="${ly}" width="${lw}" height="${lw}" href="${KIRO_LOGO}" preserveAspectRatio="xMidYMid meet"/></mask>`;
+                // Transparent export: the centre is cleared (no modules, no plate, so
+                // the placement shows through) and the KIRO mark is drawn in the code
+                // colour inside it, at 70% of the cleared box so there is a real
+                // transparent gap between the mark and the nearest module.
+                clearStart = start; clearEnd = end;
+                const mlw = lw * 0.7;
+                const mlx = lx + (lw - mlw) / 2, mly = ly + (lw - mlw) / 2;
+                logoMarkup = `<rect x="${mlx}" y="${mly}" width="${mlw}" height="${mlw}" fill="${fill}" mask="url(#kiroMark)"/>`;
+                defs += `<mask id="kiroMark" maskUnits="userSpaceOnUse" x="${mlx}" y="${mly}" width="${mlw}" height="${mlw}"><image x="${mlx}" y="${mly}" width="${mlw}" height="${mlw}" href="${KIRO_LOGO_WHITE}" preserveAspectRatio="xMidYMid meet"/></mask>`;
             } else {
                 logoMarkup = `<rect x="${start + quiet}" y="${start + quiet}" width="${outer}" height="${outer}" fill="${bg}"/><rect x="${lx}" y="${ly}" width="${lw}" height="${lw}" fill="${fill}" mask="url(#kiroMark)"/>`;
                 defs += `<mask id="kiroMark" maskUnits="userSpaceOnUse" x="${lx}" y="${ly}" width="${lw}" height="${lw}"><image x="${lx}" y="${ly}" width="${lw}" height="${lw}" href="${KIRO_LOGO_WHITE}" preserveAspectRatio="xMidYMid meet"/></mask>`;
@@ -1000,7 +1005,13 @@ function qrSvg(text, shape = 'square', logo = null, style = {}) {
         if (!modules[y][x]) continue;
         if (isFinder(x, y)) continue;
         const X = x + quiet, Y = y + quiet;
-        if (reserved[y][x]) { path += `M${X} ${Y}h1v1h-1z`; continue; }
+        // In transparent mode only the box behind the mark is cleared; the rest of the
+        // reserved area keeps its modules so the symbol stays intact.
+        if (reserved[y][x]) {
+            const cleared = opts.transparent && x >= clearStart && x < clearEnd && y >= clearStart && y < clearEnd;
+            if (!cleared) path += `M${X} ${Y}h1v1h-1z`;
+            continue;
+        }
         if (shape === 'dots') shapes += `<circle cx="${X + .5}" cy="${Y + .5}" r=".48"/>`;
         else if (shape === 'rounded') shapes += `<rect x="${X}" y="${Y}" width="1" height="1" rx=".20"/>`;
         else if (shape === 'diamond') shapes += `<rect x="${X + .18}" y="${Y + .18}" width=".64" height=".64" rx=".07" transform="rotate(45 ${X + .5} ${Y + .5})"/>`;

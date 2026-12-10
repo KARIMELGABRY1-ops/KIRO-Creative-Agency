@@ -99,6 +99,16 @@
   .kiro-stage img { display: block; max-width: 100%; height: auto; }
   .kiro-stage.dark { background: #10243f; }
   .kiro-stage.dark img { padding: 10px; }
+  .kc-modal { position: fixed; inset: 0; background: rgba(16,17,18,.55); display: flex; align-items: center; justify-content: center; padding: 18px; z-index: 50; }
+  .kc-modal[hidden] { display: none; }
+  .kc-modal-box { background: #fff; border-radius: 16px; padding: 20px; max-width: 520px; width: 100%; max-height: 80vh; overflow: auto; box-shadow: 0 20px 60px rgba(0,0,0,.25); position: relative; }
+  .kc-modal-box h3 { margin: 0 0 10px; font-size: 17px; }
+  .kc-modal-close { position: absolute; top: 10px; left: 12px; border: 0; background: none; font-size: 22px; cursor: pointer; color: #6b6b6b; }
+  .kc-hist-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid #eee; font-size: 13px; }
+  .kc-hist-row code { direction: ltr; flex: 1; word-break: break-all; }
+  .kc-check-line { margin: 6px 0; font-size: 14px; }
+  .kc-check-bad { color: #a4341f; font-weight: 600; }
+  .kc-check-good { color: #1d7a3c; font-weight: 600; }
   #kiro-qr-image { width: min(100%, 300px); image-rendering: pixelated; }
   #kiro-bc-image { width: 100%; image-rendering: pixelated; }
   .kiro-meta { font-size: 12.5px; color: var(--ink-2); font-family: var(--mono); direction: ltr; text-align: left; min-height: 18px; }
@@ -1523,7 +1533,9 @@ function kcRenderTable() {
         wrap.className = 'kc-actions';
         wrap.innerHTML = '<button type="button" class="kiro-ghost" data-act="qr" data-k="' + client.k + '">اعمل QR</button>' +
             '<button type="button" class="kiro-ghost" data-act="edit" data-k="' + client.k + '">تعديل</button>' +
-            '<button type="button" class="kiro-ghost" data-act="del" data-k="' + client.k + '">حذف</button>';
+            '<button type="button" class="kiro-ghost" data-act="del" data-k="' + client.k + '">حذف</button>' +
+            '<button type="button" class="kiro-ghost" data-act="check" data-k="' + client.k + '">افحص</button>' +
+            ((client.history && client.history.length) ? '<button type="button" class="kiro-ghost" data-act="hist" data-k="' + client.k + '">السجل (' + client.history.length + ')</button>' : '');
         tdAct.appendChild(wrap);
         tr.append(tdName, tdLink, tdDest, tdAct);
         kcTbody.appendChild(tr);
@@ -1578,7 +1590,20 @@ kcSaveBtn.addEventListener('click', () => {
     }
     if (kc.editing) {
         const index = kc.clients.findIndex((c) => c.k === kc.editing);
-        if (index > -1) kc.clients[index] = Object.assign({ k: kc.clients[index].k }, record);
+        if (index > -1) {
+            const prev = kc.clients[index];
+            const next = Object.assign({ k: prev.k }, record);
+            // Keep the previous destinations so a printed code can always be sent
+            // back to a working target.
+            const prevDest = prev.type === 'page' ? null : prev.dest;
+            const nextDest = record.type === 'page' ? null : record.dest;
+            if (prevDest && nextDest && prevDest !== nextDest) {
+                next.history = [{ dest: prevDest, at: new Date().toISOString() }].concat(prev.history || []).slice(0, 10);
+            } else if (prev.history) {
+                next.history = prev.history;
+            }
+            kc.clients[index] = next;
+        }
         kcResetForm();
         kcSaveLocal();
         kcRenderTable();
@@ -1617,6 +1642,14 @@ kcTbody.addEventListener('click', (event) => {
     if (act === 'edit') {
         kcFillForm(client);
         kcName.focus();
+        return;
+    }
+    if (act === 'check') {
+        kcCheckClient(client);
+        return;
+    }
+    if (act === 'hist') {
+        kcShowHistory(client);
         return;
     }
     if (act === 'del') {
@@ -1659,6 +1692,73 @@ kcRenderTable();
 kcUpdateBadge();
 kcToggleKind();
 
+function kcModalEl() { return document.getElementById('kc-modal'); }
+function kcModalBodyEl() { return document.getElementById('kc-modal-body'); }
+function kcOpenModal(html) { kcModalBodyEl().innerHTML = html; kcModalEl().hidden = false; }
+function kcCloseModal() { kcModalEl().hidden = true; kcModalBodyEl().innerHTML = ''; }
+document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('kc-modal-close').addEventListener('click', kcCloseModal);
+    kcModalEl().addEventListener('click', (event) => { if (event.target === kcModalEl()) kcCloseModal(); });
+});
+
+function kcShowHistory(client) {
+    const rows = (client.history || []).map((entry) => {
+        const when = entry.at ? new Date(entry.at).toLocaleDateString('ar-EG') : '';
+        return '<div class="kc-hist-row"><code>' + entry.dest.replace(/</g, '&lt;') + '</code><span>' + when + '</span>' +
+            '<button type="button" class="kiro-ghost" data-restore="' + client.k + '" data-dest="' + entry.dest.replace(/"/g, '&quot;') + '">رجّع الوجهة</button></div>';
+    }).join('');
+    kcOpenModal('<h3>وجهات ' + (client.name || client.k) + ' القديمة</h3><p class="kc-check-line">الكود نفسه ما بيتغيّرش، فالرجوع لوجهة قديمة بيشتغل على أي كود مطبوع.</p>' + (rows || '<p class="kc-check-line">مفيش وجهات قديمة.</p>'));
+}
+
+document.addEventListener('DOMContentLoaded', () => kcModalBodyEl().addEventListener('click', (event) => {
+    const btn = event.target.closest('button[data-restore]');
+    if (!btn) return;
+    const slug = btn.getAttribute('data-restore');
+    const dest = btn.getAttribute('data-dest');
+    const client = kc.clients.find((c) => c.k === slug);
+    if (!client) return;
+    const current = client.dest;
+    client.dest = dest;
+    client.history = [{ dest: current, at: new Date().toISOString() }].concat((client.history || []).filter((h) => h.dest !== dest)).slice(0, 10);
+    kcSaveLocal();
+    kcRenderTable();
+    kcUpdateBadge();
+    kcCloseModal();
+}));
+
+function kcNormalizeRecord(record) {
+    const copy = Object.assign({}, record);
+    delete copy.history;
+    return JSON.stringify(copy);
+}
+
+async function kcCheckClient(client) {
+    kcOpenModal('<h3>فحص قبل التسليم</h3><p class="kc-check-line">بقرأ ملف الموقع المنشور دلوقتي...</p>');
+    const link = kcLink(client.k, client.type === 'page' ? 'page' : 'link');
+    let published = null;
+    try {
+        const response = await fetch('clients.json?v=' + Date.now(), { cache: 'no-store' });
+        published = response.ok ? await response.json() : null;
+    } catch (error) { published = null; }
+    const rows = ['<h3>فحص قبل التسليم</h3>', '<p class="kc-check-line">الرابط اللي جوّه الكود: <code dir="ltr">' + link + '</code></p>'];
+    if (!published || !Array.isArray(published.clients)) {
+        rows.push('<p class="kc-check-line kc-check-bad">مش قادر أقرا clients.json المنشور. متطبعهوش قبل ما تتأكد.</p>');
+    } else {
+        const live = published.clients.find((c) => String(c.k || '').toLowerCase() === client.k);
+        if (!live) {
+            rows.push('<p class="kc-check-line kc-check-bad">الكود ده مش منشور. أي حد يقرا الـQR دلوقتي هيشوف صفحة «الرابط ده مش مفعّل».</p>');
+        } else if (kcNormalizeRecord(live) === kcNormalizeRecord(client)) {
+            rows.push('<p class="kc-check-line kc-check-good">منشور ومطابق ✓ الملف اللي هتطبعه بيفتح نفس الوجهة.</p>');
+        } else {
+            rows.push('<p class="kc-check-line kc-check-bad">منشور، لكن الوجهة المنشورة مختلفة عن اللي عندك دلوقتي.</p>');
+            rows.push('<p class="kc-check-line">المنشور: <code dir="ltr">' + String(live.dest || live.tagline || '(صفحة)') + '</code></p>');
+            rows.push('<p class="kc-check-line">عندك: <code dir="ltr">' + String(client.dest || client.tagline || '(صفحة)') + '</code></p>');
+        }
+    }
+    rows.push('<p class="kc-check-line">وبعد الطباعة، جرّب نسخة مطبوعة بكاميرا الموبايل. الفحص ده بيتأكد من اللينك المنشور، مش من قراءة الكود بالكاميرا.</p>');
+    kcOpenModal(rows.join(''));
+}
+
 fetch('clients.json?v=' + Date.now(), { cache: 'no-store' })
     .then((response) => (response.ok ? response.json() : null))
     .then((data) => {
@@ -1680,6 +1780,12 @@ fetch('clients.json?v=' + Date.now(), { cache: 'no-store' })
 
 
 </script>
+<div id="kc-modal" class="kc-modal" hidden>
+  <div class="kc-modal-box">
+    <button class="kc-modal-close" id="kc-modal-close" type="button" aria-label="إغلاق">&times;</button>
+    <div id="kc-modal-body"></div>
+  </div>
+</div>
 </body>
 </html>
 

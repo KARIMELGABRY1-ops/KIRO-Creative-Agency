@@ -282,7 +282,7 @@
   </section>
 
   <div class="kiro-grid">
-    <section class="kiro-card">
+    <section class="kiro-card" id="kiro-qr-card">
       <h2>QR Code</h2>
       <div class="kiro-custom">
         <label for="kiro-shape">شكل وحدات الـQR
@@ -344,7 +344,7 @@
       </div>
     </section>
 
-    <section class="kiro-card">
+    <section class="kiro-card" id="kiro-bc-card">
       <h2>Linear Barcode | Code 128</h2>
       <div class="kiro-stage"><img id="kiro-bc-image" alt="باركود خطي"></div>
       <div class="kiro-meta" id="kiro-bc-meta"></div>
@@ -11648,7 +11648,12 @@ function applyPrintSize() {
     const target = printTarget();
     if (!target || target.invalid) { style.textContent = ''; return; }
     const side = qrPrintMm(target);
-    style.textContent = '@media print { @page { size: ' + target.w + 'mm ' + target.h + 'mm; margin: 5mm; } #kiro-qr-image { width: ' + side + 'mm; } }';
+    // The sheet carries the code alone: on a 50 mm sticker the heading and the
+    // card padding pushed the code onto a second page, so print mode drops them.
+    style.textContent = '@media print { @page { size: ' + target.w + 'mm ' + target.h + 'mm; margin: 4mm; }' +
+        ' .kiro-card { padding: 0 !important; } .kiro-card h2 { display: none !important; }' +
+        ' #kiro-bc-card, .kiro-stage .kiro-note { display: none !important; }' +
+        ' #kiro-qr-image { width: ' + side + 'mm; display: block; margin: 0 auto; } }';
 }
 
 function updatePrintNote() {
